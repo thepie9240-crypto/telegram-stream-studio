@@ -1,0 +1,9 @@
+Telethon==1.45.0
+cryptography>=44,<47
+python-dotenv>=1.0,<2
+cryptg>=0.5,<0.6
+websockets==15.0.1
+tqdm>=4.66,<5
+Pillow>=10,<13
+
+pyzmq>=26,<28

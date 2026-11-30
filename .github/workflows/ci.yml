@@ -1,0 +1,31 @@
+name: Source and offline tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: unified-publisher/go.mod
+          cache-dependency-path: '**/go.sum'
+      - name: System dependencies
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fontconfig fonts-noto-core
+      - name: Python dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Build and native tests
+        run: python scripts/build_publishers.py --tests
+      - name: Offline integration tests
+        run: python scripts/run_tests.py
+      - name: Public source privacy check
+        run: python scripts/check_public_tree.py

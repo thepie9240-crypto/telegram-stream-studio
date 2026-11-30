@@ -1,0 +1,8 @@
+# Isolated environment: python3 -m venv .calls-venv
+# .calls-venv/bin/pip install -r requirements-watch.txt
+py-tgcalls==3.0.1
+ntgcalls==3.0.7
+Telethon==1.45.0
+cryptography>=44,<51
+python-dotenv>=1,<2
+cryptg>=0.5,<0.7

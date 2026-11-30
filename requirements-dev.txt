@@ -1,0 +1,4 @@
+-r requirements.txt
+fonttools>=4.50,<5
+paramiko>=3.5,<5
+websocket-client>=1.8,<2
