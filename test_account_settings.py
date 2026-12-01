@@ -1,4 +1,4 @@
-import unittest,time
+import copy,unittest,time
 from types import SimpleNamespace as NS
 from unittest.mock import AsyncMock,Mock,patch
 from telethon import types
@@ -21,13 +21,11 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.app.state.update(owner=42,session='old',group=-100123,group_title='Old')
         old=NS(disconnect=AsyncMock());self.app.user=old
         candidate=self.candidate()
-        self.app.resolve_group=AsyncMock(return_value=(candidate,NS(id=123,title='Existing')))
         with patch.object(account_settings.utils,'get_peer_id',return_value=-100123):await self.install(candidate)
         self.assertEqual(self.app.state['owner'],42)
         self.assertEqual(self.app.state['account_id'],999)
         self.assertEqual(self.app.state['group'],-100123)
         self.assertIs(self.app.user,candidate);old.disconnect.assert_awaited_once()
-        self.app.resolve_group.assert_awaited_once_with(-100123,client=candidate)
 
     async def test_invalid_candidate_keeps_old_connection_and_settings(self):
         old=NS(disconnect=AsyncMock());self.app.user=old
@@ -39,27 +37,27 @@ class Tests(unittest.IsolatedAsyncioTestCase):
 
     async def test_disk_failure_rolls_back_without_disconnect_old(self):
         old=NS(disconnect=AsyncMock());self.app.user=old
-        self.app.state['session']='old';before=self.app.state.copy()
+        self.app.state['session']='old';before=copy.deepcopy(self.app.state)
         self.app.persist=Mock(side_effect=OSError('disk'))
         candidate=self.candidate()
         with self.assertRaises(OSError):await self.install(candidate)
         self.assertEqual(self.app.state,before);self.assertIs(self.app.user,old)
         old.disconnect.assert_not_awaited();candidate.disconnect.assert_awaited_once()
 
-    async def test_inaccessible_old_group_is_cleared_for_new_valid_account(self):
+    async def test_saved_groups_are_kept_when_adding_an_account(self):
         self.app.state.update(group=-100123,group_title='Old')
         self.app.resolve_group=AsyncMock(side_effect=bot.UserError('No rights'))
         candidate=self.candidate();await self.install(candidate)
-        self.assertIsNone(self.app.state['group']);self.assertIsNone(self.app.state['group_title'])
+        self.assertEqual(self.app.state['group'],-100123);self.assertEqual(self.app.state['group_title'],'Old')
         self.assertIs(self.app.user,candidate)
 
-    async def test_network_failure_during_group_check_keeps_old_setup(self):
+    async def test_saving_account_does_not_probe_saved_groups(self):
         self.app.state.update(session='old',group=-100123)
-        before=self.app.state.copy()
+        before=copy.deepcopy(self.app.state)
         self.app.resolve_group=AsyncMock(side_effect=TimeoutError())
         candidate=self.candidate()
-        with self.assertRaises(TimeoutError):await self.install(candidate)
-        self.assertEqual(self.app.state,before);candidate.disconnect.assert_awaited_once()
+        await self.install(candidate)
+        self.assertNotEqual(self.app.state,before);candidate.disconnect.assert_not_awaited()
 
     async def test_group_update_validates_before_commit_and_accepts_raw_id(self):
         self.app.state.update(group=-1001,group_title='Old')
@@ -73,7 +71,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
 
     async def test_group_persist_failure_rolls_back(self):
         self.app.state.update(group=-1001,group_title='Old')
-        before=self.app.state.copy()
+        before=copy.deepcopy(self.app.state)
         self.app.resolve_group=AsyncMock(return_value=(NS(),NS(id=9,title='New')))
         self.app.persist=Mock(side_effect=OSError('disk'))
         with patch.object(account_settings.utils,'get_peer_id',return_value=-1009):
