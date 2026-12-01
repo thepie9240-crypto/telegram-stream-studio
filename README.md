@@ -14,6 +14,7 @@ A self-hosted Telegram video library and group streaming bot, with interactive G
 - **15-video library**, select/stream/delete menus, original captions/thumbnails, and optional document export to your own database group.
 - Per-stream audio selection, Pause/Play, ±10-second seeking, private owner controls and approved group-admin controls.
 - Save up to **3 streaming user accounts** and **5 streaming groups**. Select the active account or group from the owner-only inline Settings menus while idle; the bot owner remains separate.
+- Add a private streaming group using its Telegram invite link (`https://t.me/+…` or `t.me/joinchat/…`); the selected streaming account joins through that link and is then checked for video-chat permission.
 - Progress bars and estimated time in the notebook and bot. Preparation can run while another saved video streams.
 - Experimental `/direct_video` imports without automatic re-encoding; choose RTMP or Watch Together after downloading.
 - PM2 supervision, atomic encrypted state, crash-recoverable deletion, heartbeat watchdog and log rotation.

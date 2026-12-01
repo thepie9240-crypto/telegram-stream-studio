@@ -4,6 +4,7 @@ Bot uses MTProto for large downloads. The configured streaming user's session
 creates video chats; only the private owner controls the bot. H.264 is copied.
 """
 import asyncio
+import re
 import contextlib
 from contextvars import ContextVar
 import hmac
@@ -275,17 +276,31 @@ class StreamBot:
         reference = reference if reference is not None else self.state.get('group')
         if not reference:
             raise UserError('👥 Settings → Set Group හරහා Group ID එක දෙන්න.')
-        try:
-            entity = await client.get_entity(reference)
-        except (ValueError, errors.PeerIdInvalidError):
+        invitation=None
+        if isinstance(reference,str):
+            match=re.match(r'^(?:https?://)?(?:t\.me|telegram\.me)/(?:joinchat/|\+)([^/?#]+)',reference.strip(),re.I)
+            invitation=match.group(1) if match else None
+        if invitation:
+            try:
+                checked=await client(functions.messages.CheckChatInviteRequest(invitation))
+                if isinstance(checked,types.ChatInviteAlready): entity=checked.chat
+                else:
+                    joined=await client(functions.messages.ImportChatInviteRequest(invitation))
+                    entity=next((chat for chat in joined.chats if isinstance(chat,(types.Chat,types.Channel))),None)
+                if entity is None: raise UserError('The invite link did not provide a group.')
+            except errors.RPCError as exc:
+                raise UserError('The invite link cannot be used; check whether it is valid and not revoked.') from exc
+        else:
+            try:
+                entity = await client.get_entity(reference)
+            except (ValueError, errors.PeerIdInvalidError):
             # A StringSession does not contain an entity/access-hash cache.
-            entity = None
-            async for dialog in client.iter_dialogs():
-                if utils.get_peer_id(dialog.entity) == reference:
-                    entity = dialog.entity
-                    break
-            if entity is None:
-                raise UserError('Group එක හමු වුණේ නැහැ. Account එක group එකේ member ද, ID එක නිවැරදි ද බලන්න.')
+                entity = None
+                async for dialog in client.iter_dialogs():
+                    if utils.get_peer_id(dialog.entity) == reference:
+                        entity = dialog.entity
+                        break
+                if entity is None: raise UserError('Group not found. Send a private invite link or check membership.')
         if not isinstance(entity, (types.Chat, types.Channel)):
             raise UserError('User ID එකක් වෙනුවට group ID එකක් දෙන්න.')
         rights = await client.get_permissions(entity, 'me')

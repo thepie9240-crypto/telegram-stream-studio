@@ -1,5 +1,5 @@
 """Saved streaming accounts/groups; owner control is deliberately separate."""
-import asyncio, contextlib, copy, secrets
+import asyncio, contextlib, copy, re, secrets
 from telethon import Button, TelegramClient, utils
 from telethon.sessions import StringSession
 
@@ -86,13 +86,14 @@ async def set_group(app,text):
     from bot import UserError,esc
     async with app.accept_lock:
         _idle(app,'Group');previous=copy.deepcopy(app.state);p=migrate(app.state);text=text.strip()
-        if text.lstrip('-').isdigit():
+        if re.match(r'^(?:https?://)?(?:t\.me|telegram\.me)/(?:joinchat/|\+)',text,re.I): ref=text
+        elif text.lstrip('-').isdigit():
             ref=int(text);ref=int('-100'+str(ref)) if ref>0 else ref
             if not ref: raise UserError('Provide a valid group ID.')
         else:
             for prefix in ('https://t.me/','http://t.me/','t.me/'):
                 if text.startswith(prefix): text='@'+text[len(prefix):].rstrip('/')
-            if not text.startswith('@') or not 5<=len(text)<=40: raise UserError('Provide a group ID or @username.')
+            if not text.startswith('@') or not 5<=len(text)<=40: raise UserError('Provide a group ID, @username or private invite link.')
             ref=text
         try:
             _,entity=await asyncio.wait_for(app.resolve_group(ref),45);gid=utils.get_peer_id(entity);item=next((x for x in p['groups'] if x.get('group')==gid),None)
