@@ -13,6 +13,7 @@ A self-hosted Telegram video library and group streaming bot, with interactive G
 - High / Normal / Low quality profiles with size budgets and a Telegram upload safety cap. **Normal** is the default.
 - **15-video library**, select/stream/delete menus, original captions/thumbnails, and optional document export to your own database group.
 - Per-stream audio selection, Pause/Play, ±10-second seeking, private owner controls and approved group-admin controls.
+- Save up to **3 streaming user accounts** and **5 streaming groups**. Select the active account or group from the owner-only inline Settings menus while idle; the bot owner remains separate.
 - Progress bars and estimated time in the notebook and bot. Preparation can run while another saved video streams.
 - Experimental `/direct_video` imports without automatic re-encoding; choose RTMP or Watch Together after downloading.
 - PM2 supervision, atomic encrypted state, crash-recoverable deletion, heartbeat watchdog and log rotation.
@@ -21,7 +22,7 @@ A self-hosted Telegram video library and group streaming bot, with interactive G
 
 1. Follow **[VPS installation](docs/INSTALL.md)** on Ubuntu 24.04 LTS with Python 3.12+.
 2. Generate your private `.env`, configure the restricted Colab tunnel and start PM2.
-3. Pair the owner in the bot's private chat. Set your streaming StringSession and target group.
+3. Pair the owner in the bot's private chat. In Settings, add up to three streaming StringSessions and up to five target groups, then select the active pair.
 4. Select **Connect Colab**, run the generated private script in a T4 notebook, then forward a video.
 5. Upload subtitles or select Skip; after preparation, select the video from Library and start a stream.
 

@@ -110,6 +110,7 @@ class RoutedCallback:
 class StreamBot:
     def __init__(self):
         self.state = load_state()
+        account_settings.migrate(self.state)
         self.state.setdefault('stream_mode', 'rtmp')
         __import__('encode_profiles').migrate(self.state)
         self.state.setdefault('watch_quality', '180p')
@@ -181,8 +182,10 @@ class StreamBot:
         ]
 
     def settings_buttons(self):
+        accounts,groups=account_settings.profile_counts(self)
         return [
-            [Button.inline('👤 Set StringSession', b'session'), Button.inline('👥 Set Group', b'group')],
+            [Button.inline(f'👤 Accounts: {accounts}/3', b'accounts'), Button.inline(f'👥 Groups: {groups}/5', b'groups')],
+            [Button.inline('➕ Add StringSession', b'session'), Button.inline('➕ Add Group', b'group')],
             [Button.inline('🔎 Check Setup', b'check'), Button.inline('🔊 Audio Track', b'audio')],
             [Button.inline('🎛 Stream Mode', b'mode'), Button.inline('📺 Watch: ' + ('Original' if (self.state.get('last') or {}).get('unified') else self.state['watch_quality']), b'quality')],
             [Button.inline('🔐 Disconnect Account', b'disconnect'), Button.inline('🗑 Delete Video', b'delete')],
@@ -475,10 +478,10 @@ class StreamBot:
         self.pending = None
         self.admin_input = None
         self.admin_message = None
-        views = {'encode', 'home', 'library', 'play', 'settings', 'check', 'mode', 'quality',
+        views = {'encode', 'home', 'library', 'play', 'settings', 'accounts', 'groups', 'check', 'mode', 'quality',
                  'audio', 'upload', 'gpu', 'direct_mode_rtmp', 'direct_mode_watch', 'status', 'disconnect', 'help', 'session', 'group', 'delete', 'confirm_delete'}
         is_view = action in views or action.startswith(('movie:', 'erase:', 'audio_view:'))
-        inline = is_view or action.startswith(('mode_', 'quality_', 'eraseyes:', 'audio_pick:', 'encode_')) or action in ('nav_back', 'confirm_disconnect', 'auto', 'audio')
+        inline = is_view or action.startswith(('mode_', 'quality_', 'eraseyes:', 'audio_pick:', 'encode_', 'account_pick:', 'group_pick:')) or action in ('nav_back', 'confirm_disconnect', 'account_remove', 'group_remove', 'auto', 'audio')
         if not inline:
             return await self._callback_action(event)
         message = await event.get_message()
@@ -583,6 +586,18 @@ class StreamBot:
                                 f'Group ID: <code>{self.state.get("group") or "—"}</code>\n\n'
                                 f'Audio input: track {self.state["audio"] + 1}\nStream: select from Library\n'
                                 '🔐 Owner-only • Encrypted account storage', self.settings_buttons())
+            elif action == 'accounts':
+                await account_settings.accounts_menu(self)
+            elif action == 'groups':
+                await account_settings.groups_menu(self)
+            elif action.startswith('account_pick:'):
+                await account_settings.select_session(self,action.split(':',1)[1])
+            elif action.startswith('group_pick:'):
+                await account_settings.select_group(self,action.split(':',1)[1])
+            elif action == 'account_remove':
+                await account_settings.remove_active_account(self)
+            elif action == 'group_remove':
+                await account_settings.remove_active_group(self)
             elif action in ('session', 'group'):
                 if self.busy or self.call:
                     raise UserError('මුලින් stream එක Stop කරන්න.')
@@ -691,14 +706,7 @@ class StreamBot:
                 await self.send('🔐 VPS එකෙන් account session එක ඉවත් කරන්නද?\nTelegram account එක delete වෙන්නේ නැහැ.',
                                 [[Button.inline('Disconnect', b'confirm_disconnect'), Button.inline('Cancel', b'home')]])
             elif action == 'confirm_disconnect':
-                if self.busy or self.call:
-                    raise UserError('මුලින් Stop කරන්න.')
-                if self.user:
-                    await self.user.disconnect()
-                    self.user = None
-                self.state.update(session=None, account=None, account_id=None, group=None, group_title=None)
-                self.persist()
-                await self.send('✅ VPS එකෙන් account session ඉවත් කළා. Telegram → Devices හරහා session එක revoke කරන්නත් පුළුවන්.')
+                await account_settings.remove_active_account(self)
             elif action == 'delete':
                 await self.library_menu()
             elif action == 'confirm_delete':
